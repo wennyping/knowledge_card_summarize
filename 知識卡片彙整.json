@@ -1,0 +1,469 @@
+{
+  "name": "知識卡片彙整",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### Output\n本年度知識卡片彙整\n- 尚未整理：x 筆\n- 靈感卡片： x 張\n- 尚未行動： x 則\n- 永久筆記： x 筆\n- - - - - - - \n\n本週新收集的卡片有（尚未整理 & 靈感卡片）：OOO, XXX, ...\n\n記得在週一把資料做分類和整理唷！\n- - - - - -\n\n複習一個你輸出的卡片，看看自己有多棒！\nXXXXXXXXX\n- - - - - -\n\n隨機幫你挑選 3 個還沒應用的卡片，安排進下週任務吧：\n1. xxx\n2. xxx\n3. xxx\n\n",
+        "height": 560
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -400,
+        -144
+      ],
+      "id": "00bc51a5-46ff-40d0-ba0e-dfee4607ca40",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "getAll",
+        "databaseId": {
+          "__rl": true,
+          "value": "14f7f318-b309-80c3-9a48-f2cf7c868b30",
+          "mode": "list",
+          "cachedResultName": "知識卡片盒",
+          "cachedResultUrl": "https://www.notion.so/14f7f318b30980c39a48f2cf7c868b30"
+        },
+        "returnAll": true,
+        "simple": false,
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "key": "更新日期|last_edited_time",
+              "condition": "after",
+              "lastEditedTime": "={{ $now.startOf('year').toISO() }}"
+            },
+            {
+              "key": "更新日期|last_edited_time",
+              "condition": "before",
+              "lastEditedTime": "={{ $now.endOf('year').toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [
+        160,
+        -80
+      ],
+      "id": "887afd78-50d5-4c00-a187-3ccc0cb19c85",
+      "name": "篩選當年度新增的卡片",
+      "credentials": {
+        "notionApi": {
+          "id": "BOoPULmc8LSdcQGL",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "getAll",
+        "databaseId": {
+          "__rl": true,
+          "value": "14f7f318-b309-80c3-9a48-f2cf7c868b30",
+          "mode": "list",
+          "cachedResultName": "知識卡片盒",
+          "cachedResultUrl": "https://www.notion.so/14f7f318b30980c39a48f2cf7c868b30"
+        },
+        "returnAll": true,
+        "simple": false,
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "key": "更新日期|last_edited_time",
+              "condition": "after",
+              "lastEditedTime": "={{ $now.minus({ weeks: 1 }).startOf('week').toISO() }}"
+            },
+            {
+              "key": "更新日期|last_edited_time",
+              "condition": "before",
+              "lastEditedTime": "={{ $now.minus({ weeks: 1 }).endOf('week').toISO() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [
+        384,
+        400
+      ],
+      "id": "3a42372e-d738-417d-9117-70dcc44f08ae",
+      "name": "篩選當週新增的卡片",
+      "credentials": {
+        "notionApi": {
+          "id": "BOoPULmc8LSdcQGL",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "# 取得所有 Notion 回來的 items\nitems = _items\n\ntitles = []\n\nfor item in items:\n\n  title_property = (\n        item[\"json\"]\n        .get(\"properties\", {})\n        .get(\"資料標題\", {})\n        .get(\"title\", [])\n    )\n\n  if title_property:\n      title_text = title_property[0].get(\"plain_text\")\n      if title_text:\n          titles.append(\" \" + title_text)\n\n# 統計數量\nresult = {\n    \"week_count\": len(titles),\n    \"week_titles\": titles\n}\n\n# 一定要回傳 list\nreturn [\n    {\n        \"json\": result\n    }\n]\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        608,
+        400
+      ],
+      "id": "8e47ddb9-15d4-4864-9ab3-ed82147aeae6",
+      "name": "彙整當週卡片數量&標題",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "# 建立一個 dict 來存各分類數量\nresult = {}\n\n# 取得所有輸入 items（Notion Get Many 的結果）\n\nfor item in _items:\n    # 安全取得 Notion select 的值\n    status = (\n        item[\"json\"]\n        .get(\"properties\", {})\n        .get(\"狀態\", {})\n        .get(\"select\", {})\n        .get(\"name\")\n    )\n\n    # 如果沒有狀態就跳過\n    if not status:\n        continue\n\n    # 累加數量\n    result[status] = result.get(status, 0) + 1\n\n# 加總所有狀態的數量\ntotal = sum(result.values())\nresult[\"year_count\"] = total\n\n# 回傳給下一個節點（一定要是 list）\nreturn [\n    {\n        \"json\": result\n    }\n]\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        608,
+        -176
+      ],
+      "id": "973fe0de-9235-40a0-bfe6-4f0c059cb7ee",
+      "name": "彙整當年度卡片數量by狀態",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "items = _items\ncandidates = []\n\nfor item in items:\n    properties = item[\"json\"].get(\"properties\", {})\n\n    # 1️⃣ 篩選「狀態 = 尚未行動」\n    status = (\n        properties\n        .get(\"狀態\", {})\n        .get(\"select\", {})\n        .get(\"name\")\n    )\n\n    if status != \"🤓 尚未行動\":\n        continue\n\n    # 2️⃣ 取得標題\n    title_blocks = (\n        properties\n        .get(\"資料標題\", {})\n        .get(\"title\", [])\n    )\n\n    if not title_blocks:\n        continue\n\n    title = title_blocks[0].get(\"plain_text\")\n    if not title:\n        continue\n\n    # 3️⃣ 取得 Notion page URL\n    url = item[\"json\"].get(\"url\")\n    if not url:\n        continue\n\n    candidates.append({\n        \"title\": title,\n        \"url\": url\n    })\n\ntotal = len(candidates)\n\n# 4️⃣ 如果一筆都沒有 → 直接補 3 筆空的\nif total == 0:\n    contents = [\n        { \"title\": \" \", \"url\": \"https://line.me\" },\n        { \"title\": \" \", \"url\": \"https://line.me\" },\n        { \"title\": \" \", \"url\": \"https://line.me\" },\n    ]\n\n    return [\n        {\n            \"json\": {\n                \"count\": 0,\n                \"contents\": contents\n            }\n        }\n    ]\n\n# 5️⃣ 用「今天日期」當 seed（YYYY-MM-DD → int）\ntoday = _items[0][\"json\"][\"_today\"]  # e.g. 2026-02-09\nseed = int(today.replace(\"-\", \"\"))\n\nstart_index = seed % total\n\n# 6️⃣ 循環取最多 3 筆\ncontents = []\nfor i in range(min(3, total)):\n    index = (start_index + i) % total\n    contents.append(candidates[index])\n\n# 7️⃣ 不足 3 筆 → 補空白\nwhile len(contents) < 3:\n    contents.append({\n        \"title\": \" \",\n        \"url\": \"https://line.me\"\n    })\n\nreturn [\n    {\n        \"json\": {\n            \"count\": total,\n            \"contents\": contents\n        }\n    }\n]\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        608,
+        16
+      ],
+      "id": "908910bb-e384-41f1-aec7-926def75ac50",
+      "name": "抓出三筆尚未行動的卡片",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "getAll",
+        "databaseId": {
+          "__rl": true,
+          "value": "14f7f318-b309-80c3-9a48-f2cf7c868b30",
+          "mode": "list",
+          "cachedResultName": "知識卡片盒",
+          "cachedResultUrl": "https://www.notion.so/14f7f318b30980c39a48f2cf7c868b30"
+        },
+        "returnAll": true,
+        "simple": false,
+        "filterType": "manual",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "key": "狀態|select",
+              "condition": "equals",
+              "selectValue": "🧠 永久筆記"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [
+        160,
+        208
+      ],
+      "id": "9dc847b0-249b-469f-b319-6e9137bc85ea",
+      "name": "篩選出永久筆記",
+      "credentials": {
+        "notionApi": {
+          "id": "BOoPULmc8LSdcQGL",
+          "name": "Notion account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\"_today\": {{$now.toISO().slice(0,10)}}}",
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        384,
+        16
+      ],
+      "id": "2526cba3-b4af-4815-9bff-5b6a9fc3753b",
+      "name": "抓出當天日期",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "language": "pythonNative",
+        "pythonCode": "items = _items\ntotal = len(items)\n\n# 沒資料就直接結束\nif total == 0:\n    return [\n        {\n            \"json\": {\n                \"picked\": None,\n                \"index\": None,\n                \"total\": 0\n            }\n        }\n    ]\n\n\ntoday = _items[0][\"json\"][\"_today\"]\n\n# 用日期字串產生一個穩定的數字 seed\nseed = 0\nfor c in today:\n    seed += ord(c)\n\n# 算出今天要選哪一筆\nindex = seed % total\n\npicked = items[index][\"json\"]\n\n# 依你的 Notion 結構取資料（請依實際欄位名稱調整）\ntitle = (\n    picked\n    .get(\"properties\", {})\n    .get(\"資料標題\", {})\n    .get(\"title\", [{}])[0]\n    .get(\"plain_text\", \"\")\n)\n\nurl = picked.get(\"url\", \"\")\n\nreturn [\n    {\n        \"json\": {\n              \"picked_title\": title,\n              \"picked_url\": url\n        }\n    }\n]\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        608,
+        208
+      ],
+      "id": "20ed8823-5403-47f6-849f-06b4648ec1bf",
+      "name": "隨機撈取一筆永久筆記",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "to": "U86784a028fa7485cc31a894b02536b23",
+        "messages": {
+          "values": [
+            {
+              "altText": "知識卡片彙整",
+              "flexJson": "={\n  \"type\": \"bubble\",\n  \"body\": {\n    \"type\": \"box\",\n    \"layout\": \"vertical\",\n    \"contents\": [\n      {\n        \"type\": \"text\",\n        \"text\": \"📘 今年已累積了 {{ $('彙整當年度卡片數量by狀態').item.json.year_count }} 張知識卡片\",\n        \"weight\": \"bold\",\n        \"size\": \"lg\"\n      },\n      {\n        \"type\": \"text\",\n        \"text\": \" \"\n      },\n      {\n        \"type\": \"text\",\n        \"text\": \"- 永久筆記：{{ $json['🧠 永久筆記'] ?? 0 }} 筆\"\n      },\n      {\n        \"type\": \"text\",\n        \"text\": \"- 尚未行動：{{ $json['🤓 尚未行動'] ?? 0 }} 筆\"\n      },\n      {\n        \"type\": \"text\",\n        \"text\": \"- 靈感卡片：{{ $json['🌱 靈感筆記'] ?? 0 }} 筆\"\n      },\n      {\n        \"type\": \"text\",\n        \"text\": \"- 尚未整理：{{ $json['📥 尚未整理'] ?? 0 }} 筆\",\n        \"wrap\": true\n      },\n      {\n        \"type\": \"separator\",\n        \"margin\": \"md\"\n      },\n      {\n        \"type\": \"text\",\n        \"text\": \" \"\n      },\n      {\n        \"type\": \"text\",\n        \"text\": \"📊 本週新增的卡片共有 {{$('彙整當週卡片數量&標題').item.json.week_count}} 張\",\n        \"weight\": \"bold\",\n        \"size\": \"lg\"\n      },\n      {\n        \"type\": \"text\",\n        \"text\": \" \"\n      },\n      {\n        \"type\": \"text\",\n        \"text\": \"分別是: {{ $('彙整當週卡片數量&標題').item.json.week_titles }}\",\n        \"wrap\": true\n      },\n      {\n        \"type\": \"separator\",\n        \"margin\": \"md\"\n      },\n      {\n        \"type\": \"text\",\n        \"text\": \" \"\n      },\n      {\n        \"type\": \"text\",\n        \"text\": \"📌 本週精選\",\n        \"weight\": \"bold\",\n        \"size\": \"lg\"\n      },\n      {\n        \"type\": \"text\",\n        \"text\": \" \"\n      },\n      {\n        \"type\": \"text\",\n        \"text\": \"複習一個你曾經撰寫的筆記，看看自己有多棒!\",\n        \"wrap\": true\n      },\n      {\n        \"type\": \"text\",\n        \"text\": \"🌟 {{ $('隨機撈取一筆永久筆記').item.json.picked_title }}\",\n        \"wrap\": true,\n        \"color\": \"#1E90FF\",\n        \"decoration\": \"underline\",\n        \"action\": {\n          \"type\": \"uri\",\n          \"label\": \"open\",\n          \"uri\": \"{{ $('隨機撈取一筆永久筆記').item.json.picked_url  + '?openExternalBrowser=1' }}\"\n        }\n      },\n      {\n        \"type\": \"separator\",\n        \"margin\": \"md\"\n      },\n      {\n        \"type\": \"text\",\n        \"text\": \" \"\n      },\n      {\n        \"type\": \"text\",\n        \"text\": \"🧩 下一步行動\",\n        \"weight\": \"bold\",\n        \"size\": \"lg\"\n      },\n      {\n        \"type\": \"text\",\n        \"text\": \"隨機幫你挑選 3 個還沒應用的卡片，安排進下週任務吧:\",\n        \"wrap\": true\n      },\n      {\n        \"type\": \"text\",\n        \"text\": \"1. {{ $json.contents[0].title }}\",\n        \"wrap\": true,\n        \"color\": \"#1E90FF\",\n        \"decoration\": \"underline\",\n        \"action\": {\n          \"type\": \"uri\",\n          \"label\": \"open\",\n          \"uri\": \"{{ $json.contents[0].url + '?openExternalBrowser=1' }}\"\n        }\n      },\n      {\n        \"type\": \"text\",\n        \"text\": \"2. {{ $json.contents[1].title }}\",\n        \"wrap\": true,\n        \"color\": \"#1E90FF\",\n        \"decoration\": \"underline\",\n        \"action\": {\n          \"type\": \"uri\",\n          \"label\": \"open\",\n          \"uri\": \"{{ $json.contents[1].url + '?openExternalBrowser=1' }}\"\n        }\n      },\n      {\n        \"type\": \"text\",\n        \"text\": \"3. {{ $json.contents[2].title }}\",\n        \"wrap\": true,\n        \"color\": \"#1E90FF\",\n        \"decoration\": \"underline\",\n        \"action\": {\n          \"type\": \"uri\",\n          \"label\": \"open\",\n          \"uri\": \"{{ $json.contents[2].url + '?openExternalBrowser=1' }}\"\n        }\n      }\n\n    ]\n  }\n}\n",
+              "type": "flex"
+            }
+          ]
+        }
+      },
+      "type": "@aotoki/n8n-nodes-line-messaging.lineMessaging",
+      "typeVersion": 1,
+      "position": [
+        1056,
+        112
+      ],
+      "id": "19df9dc3-5cdd-48e0-9359-a381e57d75f7",
+      "name": "bubble",
+      "credentials": {
+        "lineMessagingApi": {
+          "id": "PWPJajRYpc0WFFrl",
+          "name": "Line Messaging account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "numberInputs": 4,
+        "options": {
+          "includeUnpaired": true
+        }
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        832,
+        80
+      ],
+      "id": "9ac684c6-6489-4f24-886a-78cecc7f07ac",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\"_today\": {{$now.toISO().slice(0,10)}}}",
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        384,
+        208
+      ],
+      "id": "b4f33d07-86c9-4c2c-b338-9cbb5f7e7102",
+      "name": "抓出當天日期1",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -64,
+        208
+      ],
+      "id": "8a12692c-c90a-4c03-bcd9-9f3a100099b9",
+      "name": "Schedule Trigger"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "篩選當年度新增的卡片": {
+      "main": [
+        [
+          {
+            "node": "彙整當年度卡片數量by狀態",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "抓出當天日期",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "篩選當週新增的卡片": {
+      "main": [
+        [
+          {
+            "node": "彙整當週卡片數量&標題",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "彙整當年度卡片數量by狀態": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "抓出三筆尚未行動的卡片": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "篩選出永久筆記": {
+      "main": [
+        [
+          {
+            "node": "抓出當天日期1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "抓出當天日期": {
+      "main": [
+        [
+          {
+            "node": "抓出三筆尚未行動的卡片",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "隨機撈取一筆永久筆記": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "bubble": {
+      "main": [
+        []
+      ]
+    },
+    "彙整當週卡片數量&標題": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "bubble",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "抓出當天日期1": {
+      "main": [
+        [
+          {
+            "node": "隨機撈取一筆永久筆記",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "篩選當年度新增的卡片",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "篩選出永久筆記",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "篩選當週新增的卡片",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "e37cd49f-29fa-4bbb-955d-5c11b1dbf335",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1426d8858b35db5cae48c3f528badbe7706b6c14828036c52620e55683cd442b"
+  },
+  "id": "7aWgyxbE3-LPpZ6NbNPXh",
+  "tags": []
+}
